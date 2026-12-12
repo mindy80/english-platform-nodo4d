@@ -1,0 +1,105 @@
+name: Probar actualización 0.1.0 a 0.1.2 en Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prueba-windows-012.yml']
+permissions:
+  contents: read
+jobs:
+  prueba:
+    if: github.repository == 'mindy80/english-platform-nodo4d' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Instalar el piloto original
+        shell: pwsh
+        run: ./piloto/verificar.ps1
+      - name: Probar el canal público, la instalación, el reinicio y la apertura local
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Se requiere el equipo temporal de GitHub.' }
+          $root = Join-Path $env:LOCALAPPDATA 'Nodo4D\EnglishPlatform'
+          $appPath = Join-Path $root 'EnglishPlatform.exe'
+          $vista = Join-Path $root 'v0.1.2\index.html'
+          $icono = Join-Path $root 'v0.1.2\recursos\logo.png'
+          $ficha = Join-Path $root 'activo.n4d'
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class BotonesN4D {
+           [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+           [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
+           [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr wp, IntPtr lp);
+           [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr h,uint m,IntPtr wp,StringBuilder buffer,uint flags,uint ms,out IntPtr res);
+           [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+           public static string Leer(IntPtr w,int id) {
+             IntPtr b=GetDlgItem(w,id);
+             if (b==IntPtr.Zero || !IsWindowEnabled(b)) return "";
+             var s=new StringBuilder(150);
+             IntPtr r;
+             SendMessageTimeoutW(b,13,(IntPtr)150,s,2,1500,out r);
+             return s.ToString();
+           }
+           public static void Pulsar(IntPtr w,int id) {
+             if (!PostMessageW(w,273,(IntPtr)id,GetDlgItem(w,id))) throw new Exception("Botón no disponible");
+           }
+          }
+          '@
+          function Obtener-Ventana {
+              return [BotonesN4D]::FindWindowW('Nodo4D.EnglishPlatform','English Platform Nodo4D')
+          }
+          function Esperar-Boton([int]$id,[string]$label) {
+              foreach ($i in 1..180) {
+                  $ventana=Obtener-Ventana
+                  $valor=[BotonesN4D]::Leer($ventana,$id)
+                  if ($valor -eq $label) {
+                      Write-Host "Control disponible en Windows. $label"
+                      return $ventana
+                  }
+                  Start-Sleep -Milliseconds 250
+              }
+              throw "Se esperaba $label. Último valor observado '$valor'."
+          }
+          function Cerrar-Plataforma {
+              $v=Obtener-Ventana
+              if ($v -ne [IntPtr]::Zero) { [void][BotonesN4D]::PostMessageW($v,16,[IntPtr]::Zero,[IntPtr]::Zero) }
+              foreach ($i in 1..60) {
+                  if (!(Get-Process -Name EnglishPlatform -ErrorAction SilentlyContinue)) {return}
+                  Start-Sleep -Milliseconds 250
+              }
+              throw 'No se cerró el lanzador.'
+          }
+          Cerrar-Plataforma
+          if (Test-Path -LiteralPath $ficha) { throw 'El perfil inicial ya tiene contenido.' }
+          Start-Process -FilePath $appPath
+          $v=Esperar-Boton 10 'Instalar actualización'
+          [BotonesN4D]::Pulsar($v,11)
+          $v=Esperar-Boton 10 'Buscar actualizaciones'
+          [BotonesN4D]::Pulsar($v,10)
+          $v=Esperar-Boton 10 'Instalar actualización'
+          [BotonesN4D]::Pulsar($v,10)
+          $v=Esperar-Boton 10 'Abrir curso'
+          if ((Get-FileHash $ficha).Hash -ne 'aaaa00e1642468ec0ae18e7169f98d42fb0bfec58149945607b8e64572396065') { throw 'No se activó la ficha 0.1.2.' }
+          if ((Get-FileHash $vista).Hash -ne 'f617bec49aad25af9d5ad200b447b93c8062bbb1b70adf0b6abfb048606efae1') { throw 'Error en el contenido HTML.' }
+          if ((Get-FileHash $icono).Hash -ne 'd7ac6a900fd75be6ea1a684a2cd5d8b2becc59a8b15190be995233747b3050a4') { throw 'Error en el ícono.' }
+          Write-Host 'OK. El actualizador instaló la ficha 0.1.2, la página y el ícono íntegros.'
+          Cerrar-Plataforma
+          Start-Process -FilePath $appPath
+          $v=Esperar-Boton 11 'Buscar actualizaciones'
+          if ([BotonesN4D]::Leer($v,10) -ne 'Abrir curso') { throw 'No persistió la actualización.' }
+          Write-Host 'OK. Tras reiniciar sigue activa la versión instalada y no se vuelve a ofrecer.'
+          [BotonesN4D]::Pulsar($v,10)
+          Start-Sleep -Seconds 2
+          Cerrar-Plataforma
+          $edge = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'
+          $local=([uri]$vista).AbsoluteUri
+          $perfil=Join-Path $env:RUNNER_TEMP 'Nodo4D-Edge-QA'
+          $dom = & $edge --headless --disable-gpu "--user-data-dir=$perfil" '--host-resolver-rules=MAP * ~NOTFOUND' --dump-dom $local 2>$null | Out-String
+          if ($dom -notmatch 'class="ok"' -or $dom -notmatch '¡Actualización instalada!') {throw 'No se confirmó la representación local en Edge.'}
+          Write-Host 'OK. Edge abrió la página local con resolución de dominios deshabilitada y confirmó la carga del ícono.'
