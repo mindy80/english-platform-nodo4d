@@ -1,0 +1,42 @@
+name: Publicar el diagnóstico firmado 0.1.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar-prueba-012.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: english-platform-actualizacion-012
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: github.repository == 'mindy80/english-platform-nodo4d' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Comprobar la firma y el paquete aprobado
+        working-directory: diagnostico/v0.1.2
+        run: |
+          echo 'aaaa00e1642468ec0ae18e7169f98d42fb0bfec58149945607b8e64572396065  version.n4d' | sha256sum --check -
+          echo '75468529166978f6010e36c5a35d724cbaefde77a89003d2c976dc869de17dbe  EnglishPlatform.n4d' | sha256sum --check -
+          head -c 512 EnglishPlatform.n4d | cmp - version.n4d
+          tail -c 384 version.n4d > "$RUNNER_TEMP/firma"
+          head -c 128 version.n4d | openssl dgst -sha256 -verify ../../piloto/public.pem -signature "$RUNNER_TEMP/firma"
+      - name: Publicar únicamente si la versión actual sigue siendo 0.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
+          if [ "$actual" != "v0.1.0" ]; then
+            echo "El canal cambió a $actual. No se modifica."
+            exit 0
+          fi
+          gh release create v0.1.2 diagnostico/v0.1.2/version.n4d diagnostico/v0.1.2/EnglishPlatform.n4d \
+            --target "$GITHUB_SHA" --latest --title 'English Platform Nodo4D 0.1.2 · Prueba de actualización' \
+            --notes 'Prueba técnica voluntaria. En la plataforma pulsa **Buscar actualizaciones**, **Instalar actualización** y **Abrir curso**. Se abrirá una página local de diagnóstico, sin lecciones ni exámenes. El lanzador se mantiene en 0.1.0. Para instalar en un equipo nuevo, descarga [el instalador de Windows](https://github.com/mindy80/english-platform-nodo4d/releases/download/v0.1.0/Instalar-EnglishPlatform-Nodo4D.exe).'
+          gh release view v0.1.2 --json url,assets --jq '[.url,.assets[].name]'
