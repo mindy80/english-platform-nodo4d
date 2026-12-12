@@ -1,0 +1,51 @@
+name: Verificar el canal público de actualizaciones
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verificar-canal.yml']
+permissions:
+  contents: read
+jobs:
+  descarga:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Descargar sin credenciales y comprobar la ficha firmada
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://github.com/mindy80/english-platform-nodo4d/releases'
+          function Get-ArchivoPublico([string]$url) {
+            $peticion = New-Object -ComObject WinHttp.WinHttpRequest.5.1
+            $peticion.Open('GET', $url, $false)
+            $peticion.SetRequestHeader('User-Agent', 'Nodo4D-EnglishPlatform/0.1.0')
+            $peticion.SetTimeouts(8000,10000,15000,30000)
+            $peticion.Send()
+            if ($peticion.Status -ne 200) { throw "HTTP $($peticion.Status)" }
+            return ,([byte[]]$peticion.ResponseBody)
+          }
+          $meta = Get-ArchivoPublico "$base/latest/download/version.n4d"
+          if ($meta.Length -ne 512 -or [Text.Encoding]::ASCII.GetString($meta,0,7) -ne 'N4DEN01' -or $meta[7] -ne 0) { throw 'Ficha no reconocida.' }
+          Add-Type -TypeDefinition @'
+          using System.Security.Cryptography;
+          public static class ClaveCanal {
+            public static RSA Read(string pem) {
+              RSA k = RSA.Create();
+              k.ImportFromPem(pem);
+              return k;
+            }
+          }
+          '@
+          $clave = [ClaveCanal]::Read((Get-Content -LiteralPath 'piloto/public.pem' -Raw))
+          if (!$clave.VerifyData([byte[]]$meta[0..127], [byte[]]$meta[128..511], [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)) { throw 'Firma de canal incorrecta.' }
+          $version = (8,12,16 | ForEach-Object { [BitConverter]::ToUInt32($meta,$_) }) -join '.'
+          Write-Host "WinHTTP sin credenciales. Ficha de $($meta.Length) bytes con firma válida para v$version."
+          if ($version -eq '0.1.0') {
+            $exe = Get-ArchivoPublico "$base/download/v0.1.0/Instalar-EnglishPlatform-Nodo4D.exe"
+            if ($exe.Length -ne [BitConverter]::ToUInt64($meta,20) -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($exe)) -ne [Convert]::ToHexString([byte[]]$meta[32..63])) { throw 'El instalador descargado no corresponde a la ficha.' }
+            Write-Host "Instalador público de $($exe.Length) bytes verificado por SHA-256."
+          }
