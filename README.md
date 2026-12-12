@@ -6,7 +6,7 @@ Canal de distribución para Windows 10 y 11 de 64 bits (x64).
 
 ## Instalación
 
-1. Descarga el [piloto para Windows x64](https://github.com/mindy80/english-platform-nodo4d/raw/main/piloto/EnglishPlatform-Nodo4D-Windows-x64.zip) y extrae el ZIP. También puedes consultar las [versiones publicadas](https://github.com/mindy80/english-platform-nodo4d/releases).
+1. [Descarga el instalador de Windows x64](https://github.com/mindy80/english-platform-nodo4d/releases/download/v0.1.0/Instalar-EnglishPlatform-Nodo4D.exe). También puedes descargar el [ZIP con ícono e instrucciones](https://github.com/mindy80/english-platform-nodo4d/raw/main/piloto/EnglishPlatform-Nodo4D-Windows-x64.zip) y extraerlo.
 2. Abre `Instalar-EnglishPlatform-Nodo4D.exe` en tu perfil de Windows y pulsa **Instalar**. Este piloto aún no cuenta con certificado de editor de Windows.
 3. Abre **English Platform Nodo4D** desde el escritorio o el menú Inicio.
 
@@ -15,6 +15,8 @@ Canal de distribución para Windows 10 y 11 de 64 bits (x64).
 Al abrir el lanzador y cada 24 horas mientras permanece abierto, el equipo consulta la ficha firmada de la última publicación estable. También puedes pulsar **Buscar actualizaciones**. Si hay una versión más reciente, cierra el curso y pulsa **Instalar actualización**.
 
 Para un equipo sin internet, elige **Instalar desde USB** y selecciona el paquete completo `EnglishPlatform.n4d` de una versión posterior. El archivo `version.n4d` contiene la ficha de verificación. Por sí solo no instala el curso.
+
+Las [versiones publicadas](https://github.com/mindy80/english-platform-nodo4d/releases) son el canal de actualización. Un cambio en los archivos del repositorio por sí solo no genera un aviso.
 
 La plataforma verifica la firma RSA y el resumen SHA-256 antes de activar cada entrega. Las publicaciones de este repositorio son públicas.
 
