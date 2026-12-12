@@ -10,6 +10,17 @@ Canal de distribución para Windows 10 y 11 de 64 bits (x64).
 2. Abre `Instalar-EnglishPlatform-Nodo4D.exe` en tu perfil de Windows y pulsa **Instalar**. Este piloto aún no cuenta con certificado de editor de Windows.
 3. Abre **English Platform Nodo4D** desde el escritorio o el menú Inicio.
 
+## Prueba de actualización 0.1.2
+
+La [versión 0.1.2](https://github.com/mindy80/english-platform-nodo4d/releases/tag/v0.1.2) permite comprobar la descarga y la apertura local. Es un diagnóstico técnico sin lecciones ni exámenes.
+
+1. Con internet, pulsa **Buscar actualizaciones**. Si ya aparece **Actualización disponible**, continúa.
+2. Pulsa **Instalar actualización** y espera a que aparezca **Abrir curso**.
+3. Pulsa **Abrir curso**. En el navegador debe aparecer **¡Actualización instalada!** y el indicador verde **Página e ícono locales verificados**.
+4. Cierra la pestaña, desconecta el equipo de internet y vuelve a pulsar **Abrir curso**. Comprueba que aparecen la página y el ícono otra vez.
+
+El panel puede decir «Curso instalado» porque así identifica el lanzador cualquier paquete activo. El número 0.1.2 corresponde a la prueba. El pie de la ventana sigue mostrando 0.1.0, la versión del lanzador.
+
 ## Actualizaciones
 
 Al abrir el lanzador y cada 24 horas mientras permanece abierto, el equipo consulta la ficha firmada de la última publicación estable. También puedes pulsar **Buscar actualizaciones**. Si hay una versión más reciente, cierra el curso y pulsa **Instalar actualización**.
