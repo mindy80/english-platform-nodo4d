@@ -1,0 +1,49 @@
+name: Verificar y publicar English Platform 0.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/piloto.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: entrega-inicial-english-platform
+  cancel-in-progress: false
+jobs:
+  windows:
+    if: github.repository == 'mindy80/english-platform-nodo4d' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verificar firma y probar instalación
+        shell: pwsh
+        run: ./piloto/verificar.ps1
+  publicar:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar archivos
+        run: |
+          unzip -q piloto/EnglishPlatform-Nodo4D-Windows-x64.zip Instalar-EnglishPlatform-Nodo4D.exe
+          sha256sum --check piloto/SHA256SUMS
+      - name: Publicar el piloto una sola vez
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq 'length')" != 0 ]; then
+            echo "Ya hay entregas. Se conserva la versión publicada."
+            exit 0
+          fi
+          gh release create v0.1.0 Instalar-EnglishPlatform-Nodo4D.exe piloto/version.n4d \
+            --target "$GITHUB_SHA" --latest --title 'English Platform Nodo4D 0.1.0' \
+            --notes 'Instalador piloto para Windows x64. Esta entrega instala la plataforma sin el curso. Descarga el archivo .exe. La ficha version.n4d la usa el actualizador.'
+          gh release view v0.1.0 --json url,assets --jq '[.url, .assets[].name]'
